@@ -1,7 +1,30 @@
+variable "msibuild_authorized_keys_secret" {
+  description = "Secrets Manager secret holding C:/ProgramData/ssh/administrators_authorized_keys"
+  type        = string
+  default     = "openvpn-buildbot/msibuild/administrators_authorized_keys"
+}
+
+variable "msibuild_gcloud_config_secret" {
+  description = "Secrets Manager secret holding clientLibraryConfig.json (gcloud workload identity config)"
+  type        = string
+  default     = "openvpn-buildbot/msibuild/clientLibraryConfig.json"
+}
+
+# secret_string, not value: for a JSON secret value returns only its first key
+data "amazon-secretsmanager" "msibuild_authorized_keys" {
+  name   = var.msibuild_authorized_keys_secret
+  region = var.windows_server_ec2_region
+}
+
+data "amazon-secretsmanager" "msibuild_gcloud_config" {
+  name   = var.msibuild_gcloud_config_secret
+  region = var.windows_server_ec2_region
+}
+
 build {
   source "amazon-ebs.windows-server-2022" {
     name     = "msibuild-windows-server-2022-2.6"
-    ami_name = "msibuild-windows-server-2022-2.6-6"
+    ami_name = "msibuild-windows-server-2022-2.6-8"
   }
 
   provisioner "file" {
@@ -11,6 +34,14 @@ build {
   provisioner "file" {
     sources     = ["build/"]
     destination = "C:/config"
+  }
+  provisioner "file" {
+    content     = data.amazon-secretsmanager.msibuild_authorized_keys.secret_string
+    destination = "C:/config/administrators_authorized_keys"
+  }
+  provisioner "file" {
+    content     = data.amazon-secretsmanager.msibuild_gcloud_config.secret_string
+    destination = "C:/config/clientLibraryConfig.json"
   }
   provisioner "powershell" {
     inline = ["C:/Windows/Temp/scripts/base.ps1"]
